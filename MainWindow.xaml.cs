@@ -2,10 +2,12 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Forms;
+using System.Windows.Interop;
 using Wav2MP3.Models;
 using Wav2MP3.Services;
 using DataFormats = System.Windows.DataFormats;
@@ -17,6 +19,12 @@ namespace Wav2MP3
 {
     public partial class MainWindow : Window
     {
+        // Dark title bar via DWM API
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
         private readonly ObservableCollection<AudioFileItem> _files = new();
         private CancellationTokenSource? _cts;
         private string? _outputFolder;
@@ -28,6 +36,7 @@ namespace Wav2MP3
         public MainWindow()
         {
             InitializeComponent();
+            EnableDarkTitleBar();
             FileListView.ItemsSource = _files;
         }
 
@@ -339,6 +348,20 @@ namespace Wav2MP3
             if (converting)
             {
                 StatusText.Text = $"Converting... ({MaxParallelism} threads)";
+            }
+        }
+
+        private void EnableDarkTitleBar()
+        {
+            try
+            {
+                var hwnd = new WindowInteropHelper(this).EnsureHandle();
+                int value = 1;
+                DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref value, sizeof(int));
+            }
+            catch
+            {
+                // Ignore on older Windows versions that don't support dark title bar
             }
         }
 
